@@ -1,0 +1,148 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id @default(cuid())
+  name         String
+  email        String    @unique
+  phone        String?
+  passwordHash String
+  createdAt    DateTime  @default(now())
+  addresses    Address[]
+  orders       Order[]
+  cart         Cart?
+}
+
+model Admin {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+}
+
+model Category {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  emoji       String    @default("🛒")
+  description String?
+  products    Product[]
+}
+
+model Product {
+  id          String      @id @default(cuid())
+  name        String
+  slug        String      @unique
+  description String
+  price       Int
+  oldPrice    Int?
+  unit        String      @default("kg")
+  stock       Int         @default(0)
+  sold        Int         @default(0)
+  image       String?
+  isActive    Boolean     @default(true)
+  createdAt   DateTime    @default(now())
+  categoryId  String
+  category    Category    @relation(fields: [categoryId], references: [id])
+  cartItems   CartItem[]
+  orderItems  OrderItem[]
+}
+
+model Cart {
+  id     String     @id @default(cuid())
+  userId String     @unique
+  user   User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items  CartItem[]
+}
+
+model CartItem {
+  id        String  @id @default(cuid())
+  cartId    String
+  productId String
+  quantity  Int
+  cart      Cart    @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([cartId, productId])
+}
+
+model Address {
+  id        String  @id @default(cuid())
+  userId    String
+  label     String
+  recipient String
+  phone     String
+  street    String
+  city      String
+  province  String
+  postal    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orders    Order[]
+}
+
+// status: PENDING, PROCESSING, SHIPPED, COMPLETED, CANCELLED
+model Order {
+  id          String      @id @default(cuid())
+  code        String      @unique
+  userId      String
+  addressId   String?
+  shipName    String
+  shipPhone   String
+  shipAddress String
+  subtotal    Int
+  shipping    Int
+  total       Int
+  status      String      @default("PENDING")
+  note        String?
+  createdAt   DateTime    @default(now())
+  user        User        @relation(fields: [userId], references: [id])
+  address     Address?    @relation(fields: [addressId], references: [id])
+  items       OrderItem[]
+  payment     Payment?
+}
+
+model OrderItem {
+  id        String   @id @default(cuid())
+  orderId   String
+  productId String?
+  name      String
+  price     Int
+  quantity  Int
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+}
+
+// status: PENDING, WAITING_VERIFICATION, PAID, REJECTED
+model Payment {
+  id        String    @id @default(cuid())
+  orderId   String    @unique
+  method    String    @default("BANK_TRANSFER")
+  amount    Int
+  status    String    @default("PENDING")
+  proofUrl  String?
+  adminNote String?
+  paidAt    DateTime?
+  createdAt DateTime  @default(now())
+  order     Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model Banner {
+  id        String  @id @default(cuid())
+  title     String
+  image     String
+  link      String  @default("/shop")
+  sortOrder Int     @default(0)
+  isActive  Boolean @default(true)
+}
+
+model Setting {
+  key   String @id
+  value String
+}
